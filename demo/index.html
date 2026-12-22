@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ProofBoard — demo</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: #f4f5f7; color: #172b4d; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 24px 16px 64px; }
+  .issue { background: #fff; border: 1px solid #dfe1e6; border-radius: 8px; padding: 20px 24px; }
+  .crumb { font-size: 13px; color: #5e6c84; margin-bottom: 6px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .sub { color: #5e6c84; font-size: 14px; margin: 0 0 20px; }
+  .panel { border: 1px solid #dfe1e6; border-radius: 8px; padding: 16px 18px; margin-top: 16px; }
+  .panel h2 { font-size: 16px; margin: 0 0 6px; }
+  .rule { font-size: 14px; margin: 0 0 14px; }
+  .counts { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+  .lozenge { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .04em; padding: 3px 8px; border-radius: 3px; text-transform: uppercase; }
+  .genuine { background: #e3fcef; color: #006644; }
+  .false { background: #ffebe6; color: #bf2600; }
+  .unproven { background: #eae6ff; color: #403294; }
+  .claim { border-top: 1px solid #ebecf0; padding: 12px 0; }
+  .claim .text { font-size: 14px; margin-left: 8px; }
+  .proof { font-size: 13px; color: #5e6c84; margin: 6px 0 0; word-break: break-all; }
+  .proof a { color: #0052cc; }
+  .forced { font-size: 13px; color: #403294; margin: 4px 0 0; }
+  .del { background: none; border: none; color: #5e6c84; cursor: pointer; font-size: 13px; padding: 4px 0 0; }
+  .del:hover { color: #bf2600; }
+  form { border-top: 1px solid #ebecf0; margin-top: 8px; padding-top: 16px; }
+  label { display: block; font-size: 13px; font-weight: 600; margin: 12px 0 4px; }
+  input[type="text"], input[type="url"] { width: 100%; padding: 8px 10px; border: 2px solid #dfe1e6; border-radius: 4px; font-size: 14px; }
+  input:focus { border-color: #4c9aff; outline: none; }
+  .verdicts { display: flex; gap: 8px; margin-top: 4px; }
+  .verdicts button { padding: 7px 14px; border: none; border-radius: 4px; background: #ebecf0; color: #172b4d; font-weight: 600; cursor: pointer; font-size: 13px; }
+  .verdicts button.active { background: #0052cc; color: #fff; }
+  .add { margin-top: 18px; background: #0052cc; color: #fff; border: none; padding: 9px 18px; border-radius: 4px; font-weight: 600; cursor: pointer; font-size: 14px; }
+  .error { display: none; background: #ffebe6; color: #bf2600; border-radius: 4px; padding: 10px 12px; font-size: 14px; margin-top: 14px; }
+  .story { margin-top: 20px; font-size: 14px; color: #42526e; background: #fff; border: 1px solid #dfe1e6; border-radius: 8px; padding: 16px 20px; }
+  .demo-tag { font-size: 11px; font-weight: 700; color: #974f0c; background: #fffae6; border-radius: 3px; padding: 2px 6px; text-transform: uppercase; letter-spacing: .04em; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="issue">
+    <div class="crumb">OUTREACH-42 · Task · <span class="demo-tag">Demo data</span></div>
+    <h1>Agency outreach campaign — delivery claims</h1>
+    <p class="sub">Standalone ProofBoard demo. Same UI and rules as the Jira issue panel; no server, no external files.</p>
+
+    <div class="panel">
+      <h2>ProofBoard</h2>
+      <p class="rule">Every claim needs proof. <strong>No proof link = UNPROVEN</strong>, whatever verdict you pick.</p>
+      <div class="counts" id="counts"></div>
+      <div id="claims"></div>
+
+      <form id="add-form">
+        <label for="claim-text">Claim</label>
+        <input type="text" id="claim-text" placeholder="e.g. Outreach message delivered to Agency A" required maxlength="500" />
+        <label for="proof-url">Proof URL (screenshot / log / confirmation link)</label>
+        <input type="url" id="proof-url" placeholder="https://… (leave empty and the claim is UNPROVEN)" />
+        <label>Verdict</label>
+        <div class="verdicts" id="verdicts">
+          <button type="button" data-verdict="genuine">Genuine</button>
+          <button type="button" data-verdict="false">False</button>
+          <button type="button" data-verdict="unproven" class="active">Unproven</button>
+        </div>
+        <div class="error" id="error"></div>
+        <button class="add" type="submit">Add claim</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="story">
+    <strong>Why this exists (demo story numbers):</strong> in the real outreach
+    system this is based on, a campaign reached roughly
+    <strong>1,526 genuine</strong> confirmed deliveries with about
+    <strong>654 unproven</strong> kept strictly separate — because an
+    HTTP-accepted form with no confirmation shown is not a delivered message.
+    ProofBoard brings that rule into Jira: claims carry proof, or they are
+    flagged UNPROVEN.
+  </div>
+</div>
+
+<script>
+  // Same core rule as src/lib/claims.js: no proof => UNPROVEN, always.
+  var claims = [
+    { id: 'd1', text: '[Demo] Outreach message delivered to Agency A — confirmation screen shown', proofUrl: 'https://example.com/proof/agency-a-confirmation', verdict: 'genuine', forcedUnproven: false },
+    { id: 'd2', text: '[Demo] Outreach message delivered to Agency B — form cleared, no confirmation text', proofUrl: null, verdict: 'unproven', forcedUnproven: true },
+    { id: 'd3', text: '[Demo] Outreach to Agency C — server returned 403, message never accepted', proofUrl: 'https://example.com/proof/agency-c-403-log', verdict: 'false', forcedUnproven: false },
+    { id: 'd4', text: '[Demo] Outreach to Agency D — HTTP accepted, no confirmation shown', proofUrl: 'https://example.com/proof/agency-d-http-log', verdict: 'unproven', forcedUnproven: false }
+  ];
+  var verdict = 'unproven';
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function render() {
+    var counts = { genuine: 0, false: 0, unproven: 0 };
+    claims.forEach(function (c) { counts[c.verdict] += 1; });
+    document.getElementById('counts').innerHTML =
+      '<span class="lozenge genuine">Genuine: ' + counts.genuine + '</span>' +
+      '<span class="lozenge false">False: ' + counts.false + '</span>' +
+      '<span class="lozenge unproven">Unproven: ' + counts.unproven + '</span>';
+
+    document.getElementById('claims').innerHTML = claims.map(function (c) {
+      var proof = c.proofUrl
+        ? '<p class="proof">Proof: <a href="' + esc(c.proofUrl) + '" target="_blank" rel="noopener">' + esc(c.proofUrl) + '</a></p>'
+        : '<p class="proof">No proof attached — flagged UNPROVEN.</p>';
+      var forced = c.forcedUnproven
+        ? '<p class="forced">Verdict was claimed without proof, so ProofBoard forced UNPROVEN.</p>'
+        : '';
+      return '<div class="claim">' +
+        '<span class="lozenge ' + c.verdict + '">' + c.verdict + '</span>' +
+        '<span class="text">' + esc(c.text) + '</span>' + proof + forced +
+        '<button class="del" data-delete="' + c.id + '">Delete claim</button></div>';
+    }).join('') || '<p class="proof">No claims yet. Add the first one below.</p>';
+  }
+
+  document.getElementById('verdicts').addEventListener('click', function (e) {
+    var btn = e.target.closest('button[data-verdict]');
+    if (!btn) return;
+    verdict = btn.dataset.verdict;
+    this.querySelectorAll('button').forEach(function (b) {
+      b.classList.toggle('active', b === btn);
+    });
+  });
+
+  document.getElementById('claims').addEventListener('click', function (e) {
+    var btn = e.target.closest('button[data-delete]');
+    if (!btn) return;
+    claims = claims.filter(function (c) { return c.id !== btn.dataset.delete; });
+    render();
+  });
+
+  document.getElementById('add-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var text = document.getElementById('claim-text').value.trim();
+    var proofUrl = document.getElementById('proof-url').value.trim();
+    var error = document.getElementById('error');
+    error.style.display = 'none';
+
+    var hasProof = false;
+    if (proofUrl) {
+      try {
+        var u = new URL(proofUrl);
+        hasProof = u.protocol === 'http:' || u.protocol === 'https:';
+      } catch (err) { hasProof = false; }
+      if (!hasProof) {
+        error.textContent = 'Proof must be a valid http(s) URL (screenshot, log, or confirmation link).';
+        error.style.display = 'block';
+        return;
+      }
+    }
+    if (!text) return;
+
+    claims.unshift({
+      id: 'c' + Date.now(),
+      text: text,
+      proofUrl: hasProof ? proofUrl : null,
+      verdict: hasProof ? verdict : 'unproven',
+      forcedUnproven: !hasProof && verdict !== 'unproven'
+    });
+    this.reset();
+    verdict = 'unproven';
+    document.querySelectorAll('#verdicts button').forEach(function (b) {
+      b.classList.toggle('active', b.dataset.verdict === 'unproven');
+    });
+    render();
+  });
+
+  render();
+</script>
+</body>
+</html>

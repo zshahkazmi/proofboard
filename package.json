@@ -1,0 +1,20 @@
+{
+  "name": "proofboard",
+  "version": "0.1.2",
+  "private": true,
+  "description": "ProofBoard \u2014 Jira issue panel where outreach claims must carry proof or be flagged UNPROVEN",
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "scripts": {
+    "check": "node --check src/index.js && node --check src/lib/claims.js && node test/claims.test.mjs",
+    "test": "node test/claims.test.mjs"
+  },
+  "dependencies": {
+    "@forge/bridge": "^7.5.1",
+    "@forge/kvs": "^2.1.5",
+    "@forge/react": "^12.6.2",
+    "@forge/resolver": "^2.0.2",
+    "react": "18.3.1"
+  }
+}
